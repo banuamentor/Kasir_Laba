@@ -1,0 +1,235 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import { Pool } from 'pg';
+import * as schema from './schema.ts';
+
+export type AppDatabase = NodePgDatabase<typeof schema>;
+
+declare global {
+  var _postgresPool: Pool | undefined;
+  var _pgliteClient: PGlite | undefined;
+  var _pgliteSchemaReady: Promise<void> | undefined;
+}
+
+export const isExternalPostgresConfigured = Boolean(process.env.SQL_HOST?.trim());
+
+export const createPool = () => {
+  if (!global._postgresPool) {
+    global._postgresPool = new Pool({
+      host: process.env.SQL_HOST,
+      user: process.env.SQL_USER,
+      password: process.env.SQL_PASSWORD,
+      database: process.env.SQL_DB_NAME,
+      max: 10,
+      connectionTimeoutMillis: 15000,
+    });
+
+    global._postgresPool.on('error', (err) => {
+      console.error('Unexpected error on idle SQL pool client:', err);
+    });
+  }
+  return global._postgresPool;
+};
+
+const getOrCreatePglite = (): PGlite => {
+  if (!global._pgliteClient) {
+    const dataDir = path.resolve(process.cwd(), '.local-pgdata');
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      global._pgliteClient = new PGlite(dataDir);
+    } catch {
+      global._pgliteClient = new PGlite();
+    }
+  }
+  return global._pgliteClient;
+};
+
+const LOCAL_POSTGRES_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS tenants (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  business_type TEXT NOT NULL DEFAULT 'Kuliner & Kopi',
+  plan TEXT NOT NULL DEFAULT 'starter',
+  monthly_fee_rp BIGINT NOT NULL DEFAULT 99000,
+  monthly_revenue_target_rp BIGINT NOT NULL DEFAULT 0,
+  phone TEXT,
+  whatsapp_number TEXT,
+  address TEXT,
+  bank_info TEXT,
+  logo_base64 TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  firebase_uid TEXT UNIQUE,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL,
+  must_change_password BOOLEAN NOT NULL DEFAULT false,
+  tenant_id INTEGER REFERENCES tenants(id) ON DELETE SET NULL,
+  created_by INTEGER,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  refresh_token_hash TEXT NOT NULL UNIQUE,
+  device_info TEXT NOT NULL DEFAULT 'Perangkat Web',
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_user_sessions_user_revoked
+  ON user_sessions (user_id, revoked_at);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id SERIAL PRIMARY KEY,
+  admin_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  target_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  target_tenant_id INTEGER REFERENCES tenants(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  metadata TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Minuman',
+  selling_price BIGINT NOT NULL,
+  current_hpp BIGINT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS product_hpp_history (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  old_hpp BIGINT NOT NULL,
+  new_hpp BIGINT NOT NULL,
+  effective_from TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  reason TEXT NOT NULL,
+  changed_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_product_hpp_history_tenant_product_eff_desc
+  ON product_hpp_history (tenant_id, product_id, effective_from DESC);
+
+CREATE TABLE IF NOT EXISTS marketing_channels (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  commission_pct NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
+  fixed_fee BIGINT NOT NULL DEFAULT 0,
+  is_default BOOLEAN NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS transactions (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  invoice_no TEXT NOT NULL UNIQUE,
+  entry_mode TEXT NOT NULL DEFAULT 'pos',
+  channel_id INTEGER REFERENCES marketing_channels(id) ON DELETE SET NULL,
+  gross_total BIGINT NOT NULL,
+  discount BIGINT NOT NULL DEFAULT 0,
+  channel_fee BIGINT NOT NULL DEFAULT 0,
+  net_total BIGINT NOT NULL,
+  amount_paid BIGINT NOT NULL DEFAULT 0,
+  change_amount BIGINT NOT NULL DEFAULT 0,
+  payment_status TEXT NOT NULL DEFAULT 'paid',
+  customer_name TEXT,
+  notes TEXT,
+  transacted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_edited_at TIMESTAMPTZ,
+  last_edit_reason TEXT,
+  last_edited_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_tenant_transacted_channel
+  ON transactions (tenant_id, transacted_at, channel_id);
+
+CREATE TABLE IF NOT EXISTS transaction_audit_logs (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  invoice_no_snapshot TEXT NOT NULL,
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  previous_summary TEXT,
+  updated_summary TEXT,
+  acted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_tx_audit_logs_tenant_created
+  ON transaction_audit_logs (tenant_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS transaction_items (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+  product_name_snapshot TEXT NOT NULL,
+  qty INTEGER NOT NULL,
+  price_at_sale BIGINT NOT NULL,
+  hpp_at_sale BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_transaction_items_tenant_tx_product
+  ON transaction_items (tenant_id, transaction_id, product_id);
+
+CREATE TABLE IF NOT EXISTS operational_expenses (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  category TEXT NOT NULL,
+  amount BIGINT NOT NULL,
+  expense_date DATE NOT NULL,
+  is_recurring BOOLEAN NOT NULL DEFAULT false,
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_operational_expenses_tenant_date_category
+  ON operational_expenses (tenant_id, expense_date, category);
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id SERIAL PRIMARY KEY,
+  tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  invoice_number TEXT NOT NULL,
+  customer_name TEXT NOT NULL,
+  customer_phone TEXT,
+  due_date DATE,
+  dp_amount BIGINT NOT NULL DEFAULT 0,
+  payment_note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT invoices_tenant_number_unique UNIQUE (tenant_id, invoice_number)
+);
+`;
+
+export async function ensureDatabaseSchema(): Promise<void> {
+  if (isExternalPostgresConfigured) {
+    return;
+  }
+  if (!global._pgliteSchemaReady) {
+    const client = getOrCreatePglite();
+    global._pgliteSchemaReady = client.exec(LOCAL_POSTGRES_SCHEMA_SQL).then(() => undefined);
+  }
+  await global._pgliteSchemaReady;
+}
+
+export const db: AppDatabase = isExternalPostgresConfigured
+  ? drizzlePg(createPool(), { schema })
+  : (drizzlePglite(getOrCreatePglite(), { schema }) as unknown as AppDatabase);
+
