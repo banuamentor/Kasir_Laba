@@ -6,6 +6,7 @@ import { SuperAdminPanel } from './components/SuperAdminPanel';
 import { TenantDashboard } from './components/TenantDashboard';
 import { ChangePasswordPage } from './components/ChangePasswordPage';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { KasirLabaLogo } from './components/KasirLabaLogo';
 import { getDashboardPathForRole } from './utils/kasirlaba';
 
 function normalizePath(pathname: string): string {
@@ -60,10 +61,8 @@ function AppRouter() {
   if (isBooting) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 text-center">
-        <p className="font-display text-xl font-extrabold tracking-tight text-slate-900">
-          KasirLaba
-        </p>
-        <p className="mt-2 text-sm text-slate-500">Memeriksa sesi masuk perangkat Anda...</p>
+        <KasirLabaLogo size="lg" />
+        <p className="mt-3 text-sm text-slate-500">Memeriksa sesi masuk perangkat Anda...</p>
       </div>
     );
   }

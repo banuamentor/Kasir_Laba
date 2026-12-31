@@ -37,6 +37,7 @@ import {
 import { MustChangePasswordBanner } from './MustChangePasswordBanner';
 import { PaginationBar, usePagination } from './PaginationBar';
 import { PWAInstallButton } from './PWAInstallButton';
+import { KasirLabaLogo } from './KasirLabaLogo';
 import { BusinessProfileSettings } from './tenant/BusinessProfileSettings';
 import { CashierShiftSummaryView } from './tenant/CashierShiftSummaryView';
 import { CashiersManager } from './tenant/CashiersManager';
@@ -314,9 +315,9 @@ export function TenantDashboard({ onNavigate }: TenantDashboardProps) {
             onClick={() => onNavigate('/')}
             title="Beranda KasirLaba"
             aria-label="Beranda KasirLaba"
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-950 font-display text-sm font-extrabold text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-xl transition-transform hover:scale-105"
           >
-            KL
+            <KasirLabaLogo size="lg" iconOnly />
           </button>
 
           <nav className="mt-2 flex w-full flex-col items-center gap-1.5 px-2" aria-label="Menu Utama">
@@ -375,9 +376,10 @@ export function TenantDashboard({ onNavigate }: TenantDashboardProps) {
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="font-display text-xl font-extrabold tracking-tight text-slate-950 whitespace-nowrap"
+              aria-label="KasirLaba"
+              className="inline-flex items-center whitespace-nowrap"
             >
-              KasirLaba
+              <KasirLabaLogo size="md" />
             </button>
             <button
               type="button"
@@ -457,9 +459,10 @@ export function TenantDashboard({ onNavigate }: TenantDashboardProps) {
               <button
                 type="button"
                 onClick={() => onNavigate('/')}
-                className="font-display text-lg font-extrabold tracking-tight text-slate-950 whitespace-nowrap md:hidden"
+                aria-label="KasirLaba"
+                className="inline-flex items-center whitespace-nowrap md:hidden"
               >
-                KasirLaba
+                <KasirLabaLogo size="sm" />
               </button>
               <span className="text-slate-300 md:hidden" aria-hidden="true">/</span>
               <div className="min-w-0">

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { KasirLabaLogo } from './KasirLabaLogo';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -120,9 +121,10 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="font-display text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap"
+            aria-label="KasirLaba Beranda"
+            className="inline-flex items-center whitespace-nowrap shrink-0"
           >
-            KasirLaba
+            <KasirLabaLogo size="md" />
           </a>
           <button
             type="button"

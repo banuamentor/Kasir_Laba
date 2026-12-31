@@ -31,6 +31,7 @@ import { MustChangePasswordBanner } from './MustChangePasswordBanner';
 import { PaginationBar, usePagination } from './PaginationBar';
 import { CreateTenantUserForm } from './admin/CreateTenantUserForm';
 import { ResetPasswordModal } from './admin/ResetPasswordModal';
+import { KasirLabaLogo } from './KasirLabaLogo';
 
 interface SuperAdminPanelProps {
   onNavigate: (path: string) => void;
@@ -250,9 +251,10 @@ export function SuperAdminPanel({ onNavigate }: SuperAdminPanelProps) {
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="font-display text-xl font-extrabold tracking-tight text-slate-950 whitespace-nowrap"
+              aria-label="KasirLaba"
+              className="inline-flex items-center whitespace-nowrap"
             >
-              KasirLaba
+              <KasirLabaLogo size="md" />
             </button>
           </div>
 
@@ -319,7 +321,9 @@ export function SuperAdminPanel({ onNavigate }: SuperAdminPanelProps) {
           <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md">
             <div className="flex h-14 items-center justify-between gap-4 px-4 sm:px-6 lg:h-16 lg:px-8">
               <div className="flex min-w-0 items-center gap-2 text-sm">
-                <span className="font-display font-bold text-slate-900 lg:hidden">KasirLaba</span>
+                <span className="inline-flex items-center lg:hidden">
+                  <KasirLabaLogo size="sm" />
+                </span>
                 <span className="text-slate-300 lg:hidden" aria-hidden="true">/</span>
                 <span className="hidden text-slate-500 lg:inline">Panel Super Admin</span>
                 <span className="hidden text-slate-300 lg:inline" aria-hidden="true">/</span>

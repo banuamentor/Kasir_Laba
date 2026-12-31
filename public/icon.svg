@@ -1,8 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KasirLaba">
-  <rect width="512" height="512" rx="112" fill="#065F46" />
-  <rect x="44" y="44" width="424" height="424" rx="84" fill="#047857" />
-  <g fill="#FFFFFF" font-family="Plus Jakarta Sans, system-ui, -apple-system, sans-serif" font-weight="800">
-    <text x="256" y="308" text-anchor="middle" font-size="214" letter-spacing="-8">KL</text>
-  </g>
-  <rect x="136" y="356" width="240" height="24" rx="12" fill="#A7F3D0" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="KasirLaba">
+  <defs>
+    <linearGradient id="kl-bg" x1="24" y1="24" x2="488" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="48%" stop-color="#047857" />
+      <stop offset="100%" stop-color="#064E3B" />
+    </linearGradient>
+    <linearGradient id="kl-shine" x1="48" y1="24" x2="332" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="488" height="488" rx="134" fill="url(#kl-bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="126" stroke="url(#kl-shine)" stroke-width="12" />
+  <path
+    d="M140 134C140 123.5 148.5 115 159 115H353C363.5 115 372 123.5 372 134V381C372 388.6 363.7 393.2 357.3 389.1L327 369.5L296.7 389.1C291.6 392.4 285.1 392.4 280 389.1L256 373.6L232 389.1C226.9 392.4 220.4 392.4 215.3 389.1L185 369.5L154.7 389.1C148.3 393.2 140 388.6 140 381V134Z"
+    fill="#FFFFFF"
+    fill-opacity="0.16"
+  />
+  <rect x="173" y="269" width="41" height="71" rx="15" fill="#A7F3D0" />
+  <rect x="236" y="224" width="41" height="116" rx="15" fill="#D1FAE5" />
+  <rect x="299" y="173" width="41" height="167" rx="15" fill="#FFFFFF" />
+  <path
+    d="M173 224L241 179L323 138"
+    stroke="#6EE7B7"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M285 130H330V175"
+    stroke="#6EE7B7"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>

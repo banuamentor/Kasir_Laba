@@ -10,13 +10,14 @@ import {
 import type { AuthUser } from '../types/kasirlaba';
 import { formatRupiah, getDashboardPathForRole } from '../utils/kasirlaba';
 import { PWAInstallButton } from './PWAInstallButton';
+import { KasirLabaLogo } from './KasirLabaLogo';
 
 interface LandingPageProps {
   user: AuthUser | null;
   onNavigate: (path: string) => void;
 }
 
-const HERO_IMAGE = '/src/assets/images/hero_kasirlaba_cafe_1795422530381.jpg';
+const HERO_IMAGE = '/src/assets/images/hero_kasirlaba_hijab_1798721072349.jpg';
 const INVENTORY_IMAGE = '/src/assets/images/feature_umkm_inventory_1795422530937.jpg';
 const MOBILE_POS_IMAGE = '/src/assets/images/feature_mobile_pos_1795422530064.jpg';
 
@@ -40,9 +41,10 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="font-display text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl whitespace-nowrap shrink-0"
+            aria-label="KasirLaba Beranda"
+            className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30 rounded-lg"
           >
-            KasirLaba
+            <KasirLabaLogo size="md" />
           </a>
 
           <nav
@@ -120,7 +122,7 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
                 {!heroImgError ? (
                   <img
                     src={HERO_IMAGE}
-                    alt="Barista kedai kopi Indonesia melayani pelanggan menggunakan kasir tablet KasirLaba di meja kayu"
+                    alt="Barista berhijab di kedai kopi Indonesia melayani pelanggan menggunakan kasir tablet KasirLaba di meja kayu"
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgError(true)}
                     className="h-full w-full object-cover"
@@ -351,7 +353,7 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-display font-bold text-slate-900">KasirLaba</span>
+            <KasirLabaLogo size="sm" />
             <span aria-hidden="true">·</span>
             <span>Multi-Tenant SaaS POS & Pembukuan UMKM</span>
           </div>
