@@ -19,17 +19,21 @@ export const isExternalPostgresConfigured = Boolean(process.env.SQL_HOST?.trim()
 
 export const createPool = () => {
   if (!global._postgresPool) {
+    const host = process.env.SQL_HOST?.trim() || '';
     const port = process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT.trim()) : undefined;
-    const useSsl = process.env.SQL_SSL?.trim().toLowerCase() === 'true';
+    const rawSsl = process.env.SQL_SSL?.trim().toLowerCase();
+    const isManagedCloudHost = /\.(supabase\.com|supabase\.co|neon\.tech)$/i.test(host);
+    const useSsl = rawSsl === 'true' || (rawSsl !== 'false' && isManagedCloudHost);
 
     global._postgresPool = new Pool({
-      host: process.env.SQL_HOST,
+      host,
       port: port && Number.isFinite(port) ? port : undefined,
-      user: process.env.SQL_USER,
+      user: process.env.SQL_USER?.trim(),
       password: process.env.SQL_PASSWORD,
-      database: process.env.SQL_DB_NAME,
+      database: process.env.SQL_DB_NAME?.trim(),
       ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-      max: 10,
+      max: 5,
+      idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 15000,
     });
 
@@ -296,7 +300,7 @@ export async function closeDatabase(): Promise<void> {
 
 export async function ensureDatabaseSchema(): Promise<void> {
   if (isExternalPostgresConfigured) {
-    if (process.env.AUTO_INIT_SCHEMA?.trim().toLowerCase() === 'true') {
+    if (process.env.AUTO_INIT_SCHEMA?.trim().toLowerCase() !== 'false') {
       if (!global._externalSchemaReady) {
         global._externalSchemaReady = createPool()
           .query(POSTGRES_SCHEMA_SQL)
