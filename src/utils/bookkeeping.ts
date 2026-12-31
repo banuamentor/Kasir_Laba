@@ -1,4 +1,4 @@
-import type { HistoricalHppSource } from '../types/kasirlaba';
+import type { HistoricalHppSource } from '../types/kasirlaba.ts';
 
 export const OPEX_CATEGORIES = [
   'Bahan Kemasan Tambahan',

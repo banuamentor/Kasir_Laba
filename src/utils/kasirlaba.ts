@@ -1,4 +1,4 @@
-import type { AdminUserRow, TenantPlan, UserRole } from '../types/kasirlaba';
+import type { AdminUserRow, TenantPlan, UserRole } from '../types/kasirlaba.ts';
 
 export const REFRESH_TOKEN_DAYS = 180;
 export const ACCESS_TOKEN_MINUTES = 15;

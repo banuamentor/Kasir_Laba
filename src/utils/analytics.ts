@@ -9,9 +9,9 @@ import type {
   OwnerAnalyticsReportDTO,
   TenantInfo,
   TransactionDTO,
-} from '../types/kasirlaba';
-import { formatDateOnlyId, formatMonthLabelId } from './bookkeeping';
-import { formatDateTimeId, formatRupiah } from './kasirlaba';
+} from '../types/kasirlaba.ts';
+import { formatDateOnlyId, formatMonthLabelId } from './bookkeeping.ts';
+import { formatDateTimeId, formatRupiah } from './kasirlaba.ts';
 
 export interface PeriodRange {
   preset: AnalyticsPeriodPreset;

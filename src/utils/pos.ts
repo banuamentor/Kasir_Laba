@@ -5,8 +5,8 @@ import type {
   OwnerProductDTO,
   OwnerTransactionDTO,
   UserRole,
-} from '../types/kasirlaba';
-import { formatRupiah } from './kasirlaba';
+} from '../types/kasirlaba.ts';
+import { formatRupiah } from './kasirlaba.ts';
 
 export interface PosCartCalcItem {
   priceAtSale: number;
