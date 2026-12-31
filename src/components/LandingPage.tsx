@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ArrowRight,
-  Check,
   FileSpreadsheet,
   Lock,
   MessageSquareText,
@@ -20,44 +19,6 @@ interface LandingPageProps {
 const HERO_IMAGE = '/src/assets/images/hero_kasirlaba_cafe_1795422530381.jpg';
 const INVENTORY_IMAGE = '/src/assets/images/feature_umkm_inventory_1795422530937.jpg';
 const MOBILE_POS_IMAGE = '/src/assets/images/feature_mobile_pos_1795422530064.jpg';
-
-const PLAN_COMPARISON_ROWS = [
-  {
-    feature: 'Jumlah Perangkat & Kasir',
-    starter: '1 Owner + 1 Kasir',
-    pro: '1 Owner + Hingga 10 Kasir',
-  },
-  {
-    feature: 'Hitung HPP Dinamis per Produk',
-    starter: 'HPP Bahan Dasar',
-    pro: 'HPP Dinamis + Riwayat Harga Modal',
-  },
-  {
-    feature: 'Catatan Penjualan Waktu Luang',
-    starter: 'Ya, input susulan harian',
-    pro: 'Ya, input susulan + koreksi shift',
-  },
-  {
-    feature: 'Ekspor Laporan Keuangan PDF',
-    starter: 'Ringkasan Omzet & Kas',
-    pro: 'Laba-Rugi Lengkap, HPP & Arus Kas',
-  },
-  {
-    feature: 'Invoice & Struk via WhatsApp',
-    starter: 'Format teks standar',
-    pro: 'Invoice bermerek usaha + catatan lunas',
-  },
-  {
-    feature: 'Persistent Login (180 Hari)',
-    starter: 'Ya, sekali masuk tetap aktif',
-    pro: 'Ya + manajemen sesi lintas perangkat',
-  },
-  {
-    feature: 'Kontrol Keamanan & Audit Akun',
-    starter: 'Ubah password mandiri',
-    pro: 'Reset paksa lintas perangkat & Audit Log',
-  },
-];
 
 export function LandingPage({ user, onNavigate }: LandingPageProps) {
   const [heroImgError, setHeroImgError] = useState(false);
@@ -93,9 +54,6 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
             </a>
             <a href="#keunggulan" className="transition-colors hover:text-slate-900 whitespace-nowrap shrink-0">
               Keunggulan
-            </a>
-            <a href="#harga" className="transition-colors hover:text-slate-900 whitespace-nowrap shrink-0">
-              Harga
             </a>
             <a href="#keamanan" className="transition-colors hover:text-slate-900 whitespace-nowrap shrink-0">
               Keamanan
@@ -141,10 +99,10 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <a
-                  href="#harga"
+                  href="#fitur"
                   className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
-                  Lihat Paket Harga
+                  Lihat Fitur Utama
                 </a>
               </div>
 
@@ -352,7 +310,7 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
         </section>
 
         {/* Security & Persistent Login Advantage */}
-        <section id="keunggulan" className="border-y border-slate-200 bg-white py-12 lg:py-16">
+        <section id="keunggulan" className="border-t border-slate-200 bg-white py-12 lg:py-16">
           <div id="keamanan" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-5">
@@ -385,99 +343,6 @@ export function LandingPage({ user, onNavigate }: LandingPageProps) {
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* Pricing Comparison Table (UMKM Starter vs UMKM Pro) */}
-        <section id="harga" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
-          <div className="max-w-2xl">
-            <h2 className="text-balance text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-              Pilihan paket transparan untuk skala usaha Anda.
-            </h2>
-            <p className="mt-3 text-base text-slate-600">
-              Mulai dari gerai rintisan hingga operasional multi-kasir tanpa biaya tersembunyi.
-            </p>
-          </div>
-
-          {/* Plan Summary Header Cards */}
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-              <div>
-                <p className="text-sm font-medium text-slate-500">Untuk usaha rintisan & 1 gerai</p>
-                <h3 className="mt-1 text-2xl font-bold text-slate-950">UMKM Starter</h3>
-                <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-mono text-3xl font-bold tracking-tight text-slate-950 tabular-nums">
-                    {formatRupiah(99000)}
-                  </span>
-                  <span className="text-sm text-slate-500">/ bulan</span>
-                </div>
-                <p className="mt-3 text-sm text-slate-600">
-                  Ideal bagi pemilik usaha yang baru beralih dari catatan kertas ke POS digital & laporan kas harian.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate(primaryDestination)}
-                className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 whitespace-nowrap"
-              >
-                {isLoggedIn ? 'Buka Dashboard' : 'Masuk & Mulai Starter'}
-              </button>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border-2 border-emerald-700 bg-white p-6 sm:p-8">
-              <div>
-                <div className="flex items-center justify-between gap-4">
-                  <p className="text-sm font-medium text-emerald-800">
-                    Untuk usaha berkembang & multi-kasir
-                  </p>
-                  <span className="text-xs font-semibold text-emerald-800">Rekomendasi</span>
-                </div>
-                <h3 className="mt-1 text-2xl font-bold text-slate-950">UMKM Pro</h3>
-                <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-mono text-3xl font-bold tracking-tight text-slate-950 tabular-nums">
-                    {formatRupiah(249000)}
-                  </span>
-                  <span className="text-sm text-slate-500">/ bulan</span>
-                </div>
-                <p className="mt-3 text-sm text-slate-600">
-                  Lengkap dengan HPP dinamis, laporan laba-rugi PDF mendetail, invoice WA bermerek, dan kontrol tim kasir penuh.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate(primaryDestination)}
-                className="mt-6 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 whitespace-nowrap"
-              >
-                {isLoggedIn ? 'Buka Dashboard' : 'Masuk & Pilih UMKM Pro'}
-              </button>
-            </div>
-          </div>
-
-          {/* Comparison Matrix Table */}
-          <div className="mt-8 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-            <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
-                  <th className="px-6 py-4">Fitur & Kapasitas</th>
-                  <th className="px-6 py-4">UMKM Starter</th>
-                  <th className="px-6 py-4 text-emerald-800">UMKM Pro</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {PLAN_COMPARISON_ROWS.map((row) => (
-                  <tr key={row.feature} className="hover:bg-slate-50/60">
-                    <td className="px-6 py-4 font-medium text-slate-900">{row.feature}</td>
-                    <td className="px-6 py-4 text-slate-600">{row.starter}</td>
-                    <td className="px-6 py-4 font-medium text-slate-900">
-                      <span className="inline-flex items-center gap-2">
-                        <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                        <span>{row.pro}</span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
         </section>
       </main>
