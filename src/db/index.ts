@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
 import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
 
@@ -10,7 +9,9 @@ export type AppDatabase = NodePgDatabase<typeof schema>;
 
 declare global {
   var _postgresPool: Pool | undefined;
+  var _externalSchemaReady: Promise<void> | undefined;
   var _pgliteClient: PGlite | undefined;
+  var _pgliteDrizzle: AppDatabase | undefined;
   var _pgliteSchemaReady: Promise<void> | undefined;
 }
 
@@ -18,11 +19,16 @@ export const isExternalPostgresConfigured = Boolean(process.env.SQL_HOST?.trim()
 
 export const createPool = () => {
   if (!global._postgresPool) {
+    const port = process.env.SQL_PORT?.trim() ? Number(process.env.SQL_PORT.trim()) : undefined;
+    const useSsl = process.env.SQL_SSL?.trim().toLowerCase() === 'true';
+
     global._postgresPool = new Pool({
       host: process.env.SQL_HOST,
+      port: port && Number.isFinite(port) ? port : undefined,
       user: process.env.SQL_USER,
       password: process.env.SQL_PASSWORD,
       database: process.env.SQL_DB_NAME,
+      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
       max: 10,
       connectionTimeoutMillis: 15000,
     });
@@ -34,22 +40,7 @@ export const createPool = () => {
   return global._postgresPool;
 };
 
-const getOrCreatePglite = (): PGlite => {
-  if (!global._pgliteClient) {
-    const dataDir =
-      process.env.PGLITE_DATA_DIR?.trim() || path.resolve(process.cwd(), '.local-pgdata');
-    try {
-      fs.mkdirSync(dataDir, { recursive: true });
-      fs.accessSync(dataDir, fs.constants.W_OK);
-      global._pgliteClient = new PGlite(dataDir);
-    } catch {
-      global._pgliteClient = new PGlite();
-    }
-  }
-  return global._pgliteClient;
-};
-
-const LOCAL_POSTGRES_SCHEMA_SQL = `
+const POSTGRES_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS tenants (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -220,24 +211,67 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 `;
 
+async function initLocalPglite(): Promise<void> {
+  if (!global._pgliteClient) {
+    const [{ PGlite: PGliteCtor }, { drizzle: drizzlePglite }] = await Promise.all([
+      import('@electric-sql/pglite'),
+      import('drizzle-orm/pglite'),
+    ]);
+
+    const dataDir =
+      process.env.PGLITE_DATA_DIR?.trim() || path.resolve(process.cwd(), '.local-pgdata');
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.accessSync(dataDir, fs.constants.W_OK);
+      global._pgliteClient = new PGliteCtor(dataDir);
+    } catch {
+      global._pgliteClient = new PGliteCtor();
+    }
+    global._pgliteDrizzle = drizzlePglite(global._pgliteClient, {
+      schema,
+    }) as unknown as AppDatabase;
+  }
+
+  await global._pgliteClient.exec(POSTGRES_SCHEMA_SQL);
+}
+
 export async function ensureDatabaseSchema(): Promise<void> {
   if (isExternalPostgresConfigured) {
+    if (process.env.AUTO_INIT_SCHEMA?.trim().toLowerCase() === 'true') {
+      if (!global._externalSchemaReady) {
+        global._externalSchemaReady = createPool()
+          .query(POSTGRES_SCHEMA_SQL)
+          .then(() => undefined)
+          .catch((err) => {
+            global._externalSchemaReady = undefined;
+            throw err;
+          });
+      }
+      await global._externalSchemaReady;
+    }
     return;
   }
+
   if (!global._pgliteSchemaReady) {
-    const client = getOrCreatePglite();
-    global._pgliteSchemaReady = client
-      .exec(LOCAL_POSTGRES_SCHEMA_SQL)
-      .then(() => undefined)
-      .catch((err) => {
-        global._pgliteSchemaReady = undefined;
-        throw err;
-      });
+    global._pgliteSchemaReady = initLocalPglite().catch((err) => {
+      global._pgliteSchemaReady = undefined;
+      throw err;
+    });
   }
   await global._pgliteSchemaReady;
 }
 
+const lazyLocalDb = new Proxy({} as AppDatabase, {
+  get(_target, prop, receiver) {
+    if (!global._pgliteDrizzle) {
+      throw new Error('Local database is not initialized yet. Ensure ensureDatabaseSchema() runs first.');
+    }
+    const value = Reflect.get(global._pgliteDrizzle, prop, receiver);
+    return typeof value === 'function' ? value.bind(global._pgliteDrizzle) : value;
+  },
+});
+
 export const db: AppDatabase = isExternalPostgresConfigured
   ? drizzlePg(createPool(), { schema })
-  : (drizzlePglite(getOrCreatePglite(), { schema }) as unknown as AppDatabase);
+  : lazyLocalDb;
 
