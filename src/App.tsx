@@ -40,8 +40,11 @@ function AppRouter() {
 
     if (user) {
       const targetDash = getDashboardPathForRole(user.role);
-      if (path === '/login') {
-        navigate(targetDash);
+      if (path === '/' || path === '/login') {
+        if (window.location.pathname !== targetDash) {
+          window.history.replaceState({}, '', targetDash);
+        }
+        setPath(targetDash);
       } else if (path === '/admin' && user.role !== 'super_admin') {
         navigate('/dashboard');
       } else if (path === '/dashboard' && user.role === 'super_admin') {
@@ -65,20 +68,18 @@ function AppRouter() {
     );
   }
 
+  if (user) {
+    if (path === '/change-password') {
+      return <ChangePasswordPage onNavigate={navigate} />;
+    }
+    if (user.role === 'super_admin') {
+      return <SuperAdminPanel onNavigate={navigate} />;
+    }
+    return <TenantDashboard onNavigate={navigate} />;
+  }
+
   if (path === '/login') {
     return <LoginPage onNavigate={navigate} />;
-  }
-
-  if (path === '/change-password' && user) {
-    return <ChangePasswordPage onNavigate={navigate} />;
-  }
-
-  if (path === '/admin' && user?.role === 'super_admin') {
-    return <SuperAdminPanel onNavigate={navigate} />;
-  }
-
-  if (path === '/dashboard' && user && user.role !== 'super_admin') {
-    return <TenantDashboard onNavigate={navigate} />;
   }
 
   return <LandingPage user={user} onNavigate={navigate} />;
