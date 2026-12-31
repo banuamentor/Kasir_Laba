@@ -36,9 +36,11 @@ export const createPool = () => {
 
 const getOrCreatePglite = (): PGlite => {
   if (!global._pgliteClient) {
-    const dataDir = path.resolve(process.cwd(), '.local-pgdata');
+    const dataDir =
+      process.env.PGLITE_DATA_DIR?.trim() || path.resolve(process.cwd(), '.local-pgdata');
     try {
       fs.mkdirSync(dataDir, { recursive: true });
+      fs.accessSync(dataDir, fs.constants.W_OK);
       global._pgliteClient = new PGlite(dataDir);
     } catch {
       global._pgliteClient = new PGlite();
@@ -224,7 +226,13 @@ export async function ensureDatabaseSchema(): Promise<void> {
   }
   if (!global._pgliteSchemaReady) {
     const client = getOrCreatePglite();
-    global._pgliteSchemaReady = client.exec(LOCAL_POSTGRES_SCHEMA_SQL).then(() => undefined);
+    global._pgliteSchemaReady = client
+      .exec(LOCAL_POSTGRES_SCHEMA_SQL)
+      .then(() => undefined)
+      .catch((err) => {
+        global._pgliteSchemaReady = undefined;
+        throw err;
+      });
   }
   await global._pgliteSchemaReady;
 }

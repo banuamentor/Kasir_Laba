@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import bcrypt from 'bcryptjs';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -93,8 +94,18 @@ import {
 } from './src/utils/kasirlaba.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT || 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+const distDir = path.resolve(__dirname, 'dist');
+const hasBuiltDist = fs.existsSync(path.join(distDir, 'index.html'));
+const rawPort = process.env.PORT?.trim();
+const PORT: number | string = rawPort
+  ? /^\d+$/.test(rawPort)
+    ? Number(rawPort)
+    : rawPort
+  : 3000;
+const isDevRuntime =
+  process.env.npm_lifecycle_event === 'dev' || process.env.DISABLE_HMR === 'true';
+const isProduction =
+  process.env.NODE_ENV === 'production' || (hasBuiltDist && !isDevRuntime);
 
 const app = express();
 app.set('trust proxy', 1);
@@ -1786,59 +1797,64 @@ app.delete(
 // FRONTEND SERVING (VITE DEV / STATIC PROD)
 // ========================
 
-async function startServer() {
-  if (!isProduction) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false,
-      },
-      appType: 'spa',
-    });
-    // In Vite 8 middlewareMode with hmr: false / ws: false, /@vite/client still
-    // invokes transport.connect() against port 24678, which throws
-    // "WebSocket closed without opened." behind Cloud Run HTTPS proxies.
-    // Serve the exact transformed client module with only the WS connect skipped
-    // so CSS updateStyle / createHotContext continue working cleanly.
-    app.get('/@vite/client', async (_req, res, next) => {
-      try {
-        const result = await vite.transformRequest('/@vite/client');
-        if (!result?.code) {
-          next();
-          return;
-        }
-        const safeCode = result.code
-          .replace(
-            'await wsTransport.connect(handlers);',
-            'return; /* HMR WebSocket disabled in middlewareMode */'
-          )
-          .replace(
-            'wsTransport.send(data);',
-            '/* HMR WebSocket disabled in middlewareMode */'
-          );
-        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-        res.send(safeCode);
-      } catch (err) {
-        next(err);
+async function startDevServer() {
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({
+    server: {
+      middlewareMode: true,
+      hmr: false,
+      ws: false,
+    },
+    appType: 'spa',
+  });
+  // In Vite 8 middlewareMode with hmr: false / ws: false, /@vite/client still
+  // invokes transport.connect() against port 24678, which throws
+  // "WebSocket closed without opened." behind Cloud Run HTTPS proxies.
+  // Serve the exact transformed client module with only the WS connect skipped
+  // so CSS updateStyle / createHotContext continue working cleanly.
+  app.get('/@vite/client', async (_req, res, next) => {
+    try {
+      const result = await vite.transformRequest('/@vite/client');
+      if (!result?.code) {
+        next();
+        return;
       }
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
+      const safeCode = result.code
+        .replace(
+          'await wsTransport.connect(handlers);',
+          'return; /* HMR WebSocket disabled in middlewareMode */'
+        )
+        .replace(
+          'wsTransport.send(data);',
+          '/* HMR WebSocket disabled in middlewareMode */'
+        );
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.send(safeCode);
+    } catch (err) {
+      next(err);
+    }
+  });
+  app.use(vite.middlewares);
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`KasirLaba server listening on http://0.0.0.0:${PORT}`);
+  app.listen(typeof PORT === 'number' ? PORT : 3000, '0.0.0.0', () => {
+    console.log(`KasirLaba dev server listening on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start KasirLaba server:', err);
-  process.exit(1);
-});
+if (isProduction) {
+  app.use(express.static(distDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+
+  // Bind synchronously without hardcoded host so Hostinger LiteSpeed (lsnode),
+  // Phusion Passenger, Cloud Run, and Node dual-stack TCP all work cleanly.
+  app.listen(PORT, () => {
+    console.log(`KasirLaba server listening on port ${PORT} (production)`);
+  });
+} else {
+  startDevServer().catch((err) => {
+    console.error('Failed to start KasirLaba dev server:', err);
+    process.exit(1);
+  });
+}
