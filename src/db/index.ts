@@ -211,6 +211,28 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 `;
 
+function resolveLocalPgliteCandidates(): string[] {
+  const candidates: string[] = [];
+
+  const explicitDir = process.env.PGLITE_DATA_DIR?.trim();
+  if (explicitDir) {
+    candidates.push(path.resolve(explicitDir));
+  }
+
+  // On Hostinger Node.js Web App, process.cwd() lives inside an ephemeral release
+  // folder (e.g. /home/<user>/domains/<domain>/hbuilds/<id> or public_html) that is
+  // replaced on every GitHub auto-deploy. Storing PGlite directly under the domain
+  // root preserves data across redeploys when no external PostgreSQL is connected yet.
+  const cwd = process.cwd();
+  const hostingerDomainMatch = cwd.match(/^(\/home\/[^/]+\/domains\/[^/]+)(?:\/|$)/);
+  if (hostingerDomainMatch?.[1]) {
+    candidates.push(path.join(hostingerDomainMatch[1], '.kasirlaba-pgdata'));
+  }
+
+  candidates.push(path.resolve(cwd, '.local-pgdata'));
+  return Array.from(new Set(candidates));
+}
+
 async function initLocalPglite(): Promise<void> {
   if (!global._pgliteClient) {
     const [{ PGlite: PGliteCtor }, { drizzle: drizzlePglite }] = await Promise.all([
@@ -218,21 +240,58 @@ async function initLocalPglite(): Promise<void> {
       import('drizzle-orm/pglite'),
     ]);
 
-    const dataDir =
-      process.env.PGLITE_DATA_DIR?.trim() || path.resolve(process.cwd(), '.local-pgdata');
-    try {
-      fs.mkdirSync(dataDir, { recursive: true });
-      fs.accessSync(dataDir, fs.constants.W_OK);
-      global._pgliteClient = new PGliteCtor(dataDir);
-    } catch {
-      global._pgliteClient = new PGliteCtor();
+    let client: PGlite | undefined;
+    for (const dataDir of resolveLocalPgliteCandidates()) {
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.accessSync(dataDir, fs.constants.W_OK);
+        const candidate = new PGliteCtor(dataDir);
+        await candidate.waitReady;
+        client = candidate;
+        break;
+      } catch (err) {
+        console.warn(`PGlite could not use persistent directory "${dataDir}":`, err);
+      }
     }
+
+    if (!client) {
+      console.warn(
+        'WARNING: PGlite fell back to in-memory storage. Data will reset on restart unless SQL_HOST or a writable PGLITE_DATA_DIR is configured.'
+      );
+      client = new PGliteCtor();
+      await client.waitReady;
+    }
+
+    global._pgliteClient = client;
     global._pgliteDrizzle = drizzlePglite(global._pgliteClient, {
       schema,
     }) as unknown as AppDatabase;
   }
 
   await global._pgliteClient.exec(POSTGRES_SCHEMA_SQL);
+}
+
+export async function closeDatabase(): Promise<void> {
+  if (global._pgliteClient) {
+    try {
+      await global._pgliteClient.close();
+    } catch (err) {
+      console.error('Failed to close PGlite cleanly:', err);
+    } finally {
+      global._pgliteClient = undefined;
+      global._pgliteDrizzle = undefined;
+      global._pgliteSchemaReady = undefined;
+    }
+  }
+  if (global._postgresPool) {
+    try {
+      await global._postgresPool.end();
+    } catch (err) {
+      console.error('Failed to close Postgres pool cleanly:', err);
+    } finally {
+      global._postgresPool = undefined;
+    }
+  }
 }
 
 export async function ensureDatabaseSchema(): Promise<void> {

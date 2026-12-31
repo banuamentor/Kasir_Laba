@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { adminAuth } from './src/lib/firebase-admin.ts';
+import { closeDatabase } from './src/db/index.ts';
 import { ensureSeedData } from './src/db/seed.ts';
 import {
   changeOwnPassword,
@@ -1840,6 +1841,24 @@ async function startDevServer() {
     console.log(`KasirLaba dev server listening on http://0.0.0.0:${PORT}`);
   });
 }
+
+let shuttingDown = false;
+async function handleGracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  try {
+    await closeDatabase();
+  } finally {
+    process.exit(signal === 'SIGINT' ? 130 : 0);
+  }
+}
+
+process.once('SIGTERM', () => {
+  void handleGracefulShutdown('SIGTERM');
+});
+process.once('SIGINT', () => {
+  void handleGracefulShutdown('SIGINT');
+});
 
 if (isProduction) {
   app.use(express.static(distDir));
